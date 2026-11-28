@@ -51,7 +51,6 @@ def read_coordinates(coordinates, year, initial_cell = (0, 0), length = 0, tresh
     year_mask = ((data_loss >= 1) & (data_loss <= year)).astype(np.uint8) == 0
 
     data = data_2000 * year_mask
-
     # return data_2000, data_loss, data_mask
     return data
 

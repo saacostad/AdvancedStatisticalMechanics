@@ -203,13 +203,20 @@ def ChunkAnalysis(chunk, max_ID, save_map = False):
 
 if __name__ == "__main__":
     
+    print("BEFORE DOING ANYTINH")
+    input()
+    print("c...")
+
     # HACK: this is probably gonna be stolen for the main script
-    N = 50
-    chunk_size = 100
+    N = 40
+    chunk_size = 1000
 
     p = 0.592746                                        
-    data = np.random.binomial(1, 1-p, size=(N * chunk_size, N * chunk_size))
-
+    data = np.random.binomial(1, p, size=(N * chunk_size, N * chunk_size))
+    
+    print("CREATED SUEPR DATA")
+    input()
+    print("c...")
 
     original = data.copy() 
     chunk_data_list = list()
@@ -230,14 +237,11 @@ if __name__ == "__main__":
         
         borders_list.append(horizontal_borders_list)
         chunk_data_list.append(horizontal_data_list)
-    
+   
     matches_list = list()
     
-    # Relate the borders
-    # TODO: this is kinda important: propose the algorithm to select the borders
-
-    
     # Create all the needed borders
+    print("CREATING BORDERS")
     seams = []
     for i in range(N-1):
         for j in range(N):      # horizontal neighbors: right of (i,j) vs left of (i,j+1)
@@ -248,8 +252,8 @@ if __name__ == "__main__":
             seams.append(BordersCheck(borders_list[i][j][2], borders_list[i][j+1][0]))
     
     seams = np.concatenate(seams)
-    print(seams)
 
+    print("CREATING PAIRS")
     pairs = [tuple(p) for p in np.unique(seams[:, :2], axis=0).tolist()]
     matches_list = ConnectedComponents(pairs)                            # Merge all the data of all the borders
 
@@ -263,24 +267,22 @@ if __name__ == "__main__":
     print(merged_data)
     print("\n", "-"*30)
 
-    plt.imshow(data)
-    plt.title("before merging")
-    plt.show()
-
-
-
     # Change the data according to the borders data
-    merged_data = MergeBordersData(merged_data, matches_list, seams, data)
+    print("MERGIN DATA")
+    merged_data = MergeBordersData(merged_data, matches_list, seams, False)
+
+    print("MERGED DATA")
+    input()
+    print("c...")
 
     print("-"*30, "\n")
     print("DATAFRAME AFTER")
     print(merged_data)
     print("\n", "-"*30)
 
-    plt.imshow(data)
-    plt.title("after merging")
-    plt.show()
-
     merged_data.hist(bins = 50, figsize=(12, 4), layout=(1, 3))
     plt.tight_layout()
     plt.show()
+
+
+    merged_data.to_csv("FIRST_RUN.csv")
