@@ -81,9 +81,9 @@ def CreateChunkData(labels):
                       + np.bincount(labels[1:, :][v], minlength=n + 1))[1:]
 
     return pd.DataFrame({
-        "ID": np.arange(1, n + 1, dtype=np.int64),
-        "area": area.astype(np.int64),
-        "adjacent_pairs": adjacent_pairs.astype(np.int64),
+        "ID": np.arange(1, n + 1, dtype=np.uint32),
+        "area": area.astype(np.uint32),
+        "adjacent_pairs": adjacent_pairs.astype(np.uint32),
     }).set_index("ID")
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -92,7 +92,7 @@ def CreateChunkData(labels):
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
 def ExtractBorders(labels):
     """ Extracts the borders of the clustered data: top, right, bottom, left """
-    return labels[0, :], labels[:, -1], labels[-1, :], labels[:, 0]
+    return np.array([np.array(labels[0, :]), np.array(labels[:, -1]), np.array(labels[-1, :]), np.array(labels[:, 0])])
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -102,7 +102,7 @@ def BordersCheck(border1, border2):
     """ Takes 2 aligned borders (numpy arrays) and returns an array with rows (id_a, id_b, n_contacts) """
     mask = (border1 != 0) & (border2 != 0)
 
-    pairs = np.stack((border1[mask], border2[mask]), axis=1).astype(np.int64)
+    pairs = np.stack((border1[mask], border2[mask]), axis=1).astype(np.uint32)
     uniq, counts = np.unique(pairs, axis=0, return_counts=True)
 
     return np.column_stack((uniq, counts))          
@@ -111,43 +111,57 @@ def BordersCheck(border1, border2):
 
 
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
-def MergeBordersData(chunk_data, merges, seams, grid = False):
+def MergeBordersData(chunk_data, merges, seams, grid=None, row_block=1024):
     """ Merges clusters according to the border relations and adds the seam contacts.
 
         INPUTS:
         -> chunk_data: DataFrame (index = global ID) with columns area and adjacent_pairs
-        -> merges: list of tuples (output of ConnectedComponents), each one a group of related IDs
-        -> seams: N x 3 array with rows (id_a, id_b, n_contacts), from all the BordersCheck calls
+        -> merges: iterable of groups (output of ConnectedComponents), each a group of related IDs
+        -> seams: N x 3 array with rows (id_a, id_b, n_contacts)
+        -> grid: optional 2D label array, relabeled IN PLACE (for visualization)
 
         RETURNS: DataFrame with one row per final cluster: area, adjacent_pairs, perimeter
     """
+    ids  = chunk_data.index.to_numpy()
+    area = chunk_data["area"].to_numpy()
+    adj  = chunk_data["adjacent_pairs"].to_numpy()
 
-    # Every ID in a group maps to the max ID of the group
-    mapping = {int(x): int(max(g)) for g in merges for x in g}
-
-    def remap(ids):
-        s = pd.Series(ids)
-        return s.map(mapping).fillna(s).astype(np.int64).to_numpy()
-
-    # Sum area and adjacent pairs of the pieces belonging to the same final cluster
-    final_ids = remap(chunk_data.index.to_numpy())
-    merged = chunk_data[["area", "adjacent_pairs"]].groupby(final_ids).sum()
-    merged.index.name = "ID"
-
-    # Add the contacts across the seams to the final clusters
+    # Lookup table: lut[old_id] = final_id (replaces the Python dict)
+    max_id = int(ids.max()) if len(ids) else 0
     if len(seams) > 0:
-        seam_adj = pd.Series(seams[:, 2]).groupby(remap(seams[:, 0])).sum()
-        merged["adjacent_pairs"] = merged["adjacent_pairs"].add(seam_adj, fill_value=0).astype(np.int64)
+        max_id = max(max_id, int(seams[:, :2].max()))
+    lut_dtype = np.uint32 if max_id < 2**32 else np.int64
+    lut = np.arange(max_id + 1, dtype=lut_dtype)
+    for g in merges:
+        g = np.asarray(tuple(g), dtype=np.int64)
+        lut[g] = g.max()
 
-    # For visualization: relabel the original 2D grid
-    if type(grid) != bool:
-        for group in merges:
-            grid[np.isin(grid, group)] = max(group)
+    # Group pieces by final cluster using integer positions
+    uniq, inv = np.unique(lut[ids], return_inverse=True)
+    n_final = len(uniq)
+    area_f = np.bincount(inv, weights=area, minlength=n_final)
+    adj_f  = np.bincount(inv, weights=adj,  minlength=n_final)
+    del inv
 
-    # -- PERIMETER column
-    merged["perimeter"] = 4 * merged["area"] - 2 * merged["adjacent_pairs"]
+    # Seam contacts: add to the final cluster of id_a
+    if len(seams) > 0:
+        s_idx = np.searchsorted(uniq, lut[seams[:, 0]])
+        adj_f += np.bincount(s_idx, weights=seams[:, 2], minlength=n_final)
 
-    return merged
+    area_f = area_f.astype(np.int64)
+    adj_f  = adj_f.astype(np.int64)
+
+    # Relabel the 2D grid in place, block by block (no grid-sized temporaries)
+    if grid is not None:
+        for r in range(0, grid.shape[0], row_block):
+            grid[r:r + row_block] = lut[grid[r:r + row_block]]
+
+    return pd.DataFrame(
+        {"area": area_f,
+         "adjacent_pairs": adj_f,
+         "perimeter": 4 * area_f - 2 * adj_f},
+        index=pd.Index(uniq.astype(np.int64), name="ID"),
+    )
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -204,24 +218,21 @@ def ChunkAnalysis(chunk, max_ID, save_map = False):
 if __name__ == "__main__":
     
     print("BEFORE DOING ANYTINH")
-    input()
-    print("c...")
 
     # HACK: this is probably gonna be stolen for the main script
-    N = 40
-    chunk_size = 1000
+    N = 4
+    chunk_size = 5000
 
     p = 0.592746                                        
-    data = np.random.binomial(1, p, size=(N * chunk_size, N * chunk_size))
+    # p = 1 - 0.5                                        
     
     print("CREATED SUEPR DATA")
-    input()
-    print("c...")
 
-    original = data.copy() 
     chunk_data_list = list()
     borders_list = list()
     max_ID = 0
+
+    rng = np.random.default_rng(67)
 
     for i in range(N):
 
@@ -229,7 +240,10 @@ if __name__ == "__main__":
         horizontal_data_list = list()
 
         for j in range(N):
-            temp_data, temp_borders, temp_ID = ChunkAnalysis(CreateChunk(data, (j * chunk_size, i * chunk_size), chunk_size), max_ID, True)
+            print("cell: ", i, j)
+            data = rng.random((chunk_size, chunk_size)) < p
+
+            temp_data, temp_borders, temp_ID = ChunkAnalysis(data, max_ID, False)
             horizontal_data_list.append(temp_data)
             horizontal_borders_list.append(temp_borders)
 
@@ -243,13 +257,14 @@ if __name__ == "__main__":
     # Create all the needed borders
     print("CREATING BORDERS")
     seams = []
-    for i in range(N-1):
-        for j in range(N):      # horizontal neighbors: right of (i,j) vs left of (i,j+1)
-            seams.append(BordersCheck(borders_list[i][j][1], borders_list[i+1][j][3]))
-
     for i in range(N):
-        for j in range(N-1):        # vertical neighbors: bottom of (i,j) vs top of (i+1,j)
-            seams.append(BordersCheck(borders_list[i][j][2], borders_list[i][j+1][0]))
+        for j in range(N):
+            # right of (i,j) vs left of its horizontal neighbor (wraps via modulo)
+            seams.append(BordersCheck(borders_list[i][j][1],
+                                          borders_list[(i + 1) % N][j][3]))
+            # bottom of (i,j) vs top of its vertical neighbor
+            seams.append(BordersCheck(borders_list[i][j][2],
+                                          borders_list[i][(j + 1) % N][0]))
     
     seams = np.concatenate(seams)
 
@@ -260,6 +275,7 @@ if __name__ == "__main__":
     # Merge the chunks dataframes
     flat_data = [df for row in chunk_data_list for df in row]
     merged_data = pd.concat(flat_data, ignore_index=False)
+    del flat_data
 
 
     print("-"*30, "\n")
@@ -269,20 +285,85 @@ if __name__ == "__main__":
 
     # Change the data according to the borders data
     print("MERGIN DATA")
-    merged_data = MergeBordersData(merged_data, matches_list, seams, False)
+    merged_data = MergeBordersData(merged_data, matches_list, seams, None)
 
     print("MERGED DATA")
-    input()
-    print("c...")
 
     print("-"*30, "\n")
     print("DATAFRAME AFTER")
     print(merged_data)
     print("\n", "-"*30)
+    
+    merged_data = merged_data.drop("adjacent_pairs", axis = 1)
 
-    merged_data.hist(bins = 50, figsize=(12, 4), layout=(1, 3))
+
+
+    d_f = 91/48
+    tau = 187/91
+    L = N * chunk_size
+    s_min = 100
+    s_max = 1e-2 * L**d_f
+
+    df = merged_data
+    # df = df[~df["wrapping"]]       # if you have the flag, drop wrapping/spanning clusters first
+
+    def log_hist(ax, x, lo, hi, title, nbins=40, min_count=10, ref_slope=None):
+        x = np.asarray(x)
+        x = x[(x >= lo) & (x <= hi)]
+        edges = np.logspace(np.log10(lo), np.log10(hi), nbins + 1)
+        counts, _ = np.histogram(x, bins=edges)
+        density = counts / np.diff(edges)                # per unit size
+        centers = np.sqrt(edges[:-1] * edges[1:])
+        ok = counts >= min_count                         # drop sparse, noisy bins
+        ax.loglog(centers[ok], density[ok], "o", color="#4C78A8")
+        if ref_slope is not None and ok.any():           # reference power law through the first point
+            c0, d0 = centers[ok][0], density[ok][0]
+            ax.loglog(centers[ok], d0 * (centers[ok] / c0) ** (-ref_slope), "k--", lw=1,
+                      label=f"slope -{ref_slope:.3f}")
+            ax.legend()
+        ax.set_title(title)
+        ax.set_xlabel("size")
+        ax.set_ylabel("counts / bin width")
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    log_hist(axes[0], df["area"],      s_min, s_max, "Area",      ref_slope=tau)
+    log_hist(axes[1], df["perimeter"], s_min, s_max, "Perimeter", ref_slope=2.14)
     plt.tight_layout()
     plt.show()
 
 
-    merged_data.to_csv("FIRST_RUN.csv")
+    def lin_hist(ax, x, lo, hi, title, nbins=50, ref_slope=None, logy=False):
+        """Linear-bin histogram restricted to [lo, hi]. Y is counts per unit size."""
+        x = np.asarray(x)
+        x = x[(x >= lo) & (x <= hi)]
+        if x.size == 0:
+            ax.set_title(f"{title} (no data in window)")
+            return
+        edges = np.linspace(lo, hi, nbins + 1)
+        counts, _ = np.histogram(x, bins=edges)
+        widths = np.diff(edges)
+        centers = 0.5 * (edges[:-1] + edges[1:])
+        density = counts / widths
+
+        ax.bar(centers, density, width=widths, color="#4C78A8", edgecolor="white")
+
+        if ref_slope is not None:
+            # reference power law, anchored to the first bin
+            ref = density[0] * (centers / centers[0]) ** (-ref_slope)
+            ax.plot(centers, ref, "k--", lw=1.2, label=f"slope -{ref_slope:.3f}")
+            ax.legend()
+
+        if logy:
+            ax.set_yscale("log")
+        ax.set_title(f"{title}  [{lo:.3g}, {hi:.3g}], n={x.size}")
+        ax.set_xlabel("size")
+        ax.set_ylabel("counts / bin width")
+
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    lin_hist(axes[0], df["area"], s_min, 10 * s_min, "Area (linear)", ref_slope=tau)
+    lin_hist(axes[1], df["perimeter"], s_min, 10 * s_min, "Perimeter (linear)", ref_slope=2.14)
+    plt.tight_layout()
+    plt.show()
+
+    merged_data.to_csv("real_percolation_data.csv")
