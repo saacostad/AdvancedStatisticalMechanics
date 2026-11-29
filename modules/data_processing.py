@@ -151,10 +151,15 @@ def MergeBordersData(chunk_data, merges, seams, grid=None, row_block=1024):
     area_f = area_f.astype(np.int64)
     adj_f  = adj_f.astype(np.int64)
 
+
+
+    # TODO: this may be broken
     # Relabel the 2D grid in place, block by block (no grid-sized temporaries)
     if grid is not None:
         for r in range(0, grid.shape[0], row_block):
             grid[r:r + row_block] = lut[grid[r:r + row_block]]
+
+
 
     return pd.DataFrame(
         {"area": area_f,
@@ -216,18 +221,17 @@ def ChunkAnalysis(chunk, max_ID, save_map = False):
 # ==========================
 
 if __name__ == "__main__":
-    
-    print("BEFORE DOING ANYTINH")
 
-    # HACK: this is probably gonna be stolen for the main script
-    N = 4
-    chunk_size = 5000
+    N = 2
+    chunk_size = 5
+
+    original_data = np.zeros([N * chunk_size, N * chunk_size])
+
 
     p = 0.592746                                        
-    # p = 1 - 0.5                                        
-    
-    print("CREATED SUEPR DATA")
+    p = 0.50                                        
 
+    
     chunk_data_list = list()
     borders_list = list()
     max_ID = 0
@@ -241,34 +245,32 @@ if __name__ == "__main__":
 
         for j in range(N):
             print("cell: ", i, j)
-            data = rng.random((chunk_size, chunk_size)) < p
+            data = (rng.random((chunk_size, chunk_size)) < p).astype(np.uint32)
 
-            temp_data, temp_borders, temp_ID = ChunkAnalysis(data, max_ID, False)
+            temp_data, temp_borders, temp_ID = ChunkAnalysis(data, max_ID, True)
             horizontal_data_list.append(temp_data)
             horizontal_borders_list.append(temp_borders)
 
             max_ID = temp_ID
+
+            original_data[i*chunk_size:(i+1)*chunk_size, j*chunk_size:(j+1)*chunk_size] = data
         
         borders_list.append(horizontal_borders_list)
         chunk_data_list.append(horizontal_data_list)
    
     matches_list = list()
+
     
     # Create all the needed borders
-    print("CREATING BORDERS")
     seams = []
     for i in range(N):
         for j in range(N):
-            # right of (i,j) vs left of its horizontal neighbor (wraps via modulo)
-            seams.append(BordersCheck(borders_list[i][j][1],
-                                          borders_list[(i + 1) % N][j][3]))
-            # bottom of (i,j) vs top of its vertical neighbor
-            seams.append(BordersCheck(borders_list[i][j][2],
-                                          borders_list[i][(j + 1) % N][0]))
+            # For any strange reason, this was flipped
+            seams.append(BordersCheck(borders_list[i][j][2], borders_list[(i + 1) % N][j][0]))
+            seams.append(BordersCheck(borders_list[i][j][1], borders_list[i][(j + 1) % N][3]))
     
     seams = np.concatenate(seams)
 
-    print("CREATING PAIRS")
     pairs = [tuple(p) for p in np.unique(seams[:, :2], axis=0).tolist()]
     matches_list = ConnectedComponents(pairs)                            # Merge all the data of all the borders
 
@@ -278,6 +280,10 @@ if __name__ == "__main__":
     del flat_data
 
 
+    print(matches_list)
+    plt.imshow(original_data)
+    plt.show()
+
     print("-"*30, "\n")
     print("DATAFRAME BEFORE")
     print(merged_data)
@@ -285,9 +291,7 @@ if __name__ == "__main__":
 
     # Change the data according to the borders data
     print("MERGIN DATA")
-    merged_data = MergeBordersData(merged_data, matches_list, seams, None)
-
-    print("MERGED DATA")
+    merged_data = MergeBordersData(merged_data, matches_list, seams, original_data)
 
     print("-"*30, "\n")
     print("DATAFRAME AFTER")
@@ -295,75 +299,7 @@ if __name__ == "__main__":
     print("\n", "-"*30)
     
     merged_data = merged_data.drop("adjacent_pairs", axis = 1)
+    
 
-
-
-    d_f = 91/48
-    tau = 187/91
-    L = N * chunk_size
-    s_min = 100
-    s_max = 1e-2 * L**d_f
-
-    df = merged_data
-    # df = df[~df["wrapping"]]       # if you have the flag, drop wrapping/spanning clusters first
-
-    def log_hist(ax, x, lo, hi, title, nbins=40, min_count=10, ref_slope=None):
-        x = np.asarray(x)
-        x = x[(x >= lo) & (x <= hi)]
-        edges = np.logspace(np.log10(lo), np.log10(hi), nbins + 1)
-        counts, _ = np.histogram(x, bins=edges)
-        density = counts / np.diff(edges)                # per unit size
-        centers = np.sqrt(edges[:-1] * edges[1:])
-        ok = counts >= min_count                         # drop sparse, noisy bins
-        ax.loglog(centers[ok], density[ok], "o", color="#4C78A8")
-        if ref_slope is not None and ok.any():           # reference power law through the first point
-            c0, d0 = centers[ok][0], density[ok][0]
-            ax.loglog(centers[ok], d0 * (centers[ok] / c0) ** (-ref_slope), "k--", lw=1,
-                      label=f"slope -{ref_slope:.3f}")
-            ax.legend()
-        ax.set_title(title)
-        ax.set_xlabel("size")
-        ax.set_ylabel("counts / bin width")
-
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-    log_hist(axes[0], df["area"],      s_min, s_max, "Area",      ref_slope=tau)
-    log_hist(axes[1], df["perimeter"], s_min, s_max, "Perimeter", ref_slope=2.14)
-    plt.tight_layout()
+    plt.imshow(original_data)
     plt.show()
-
-
-    def lin_hist(ax, x, lo, hi, title, nbins=50, ref_slope=None, logy=False):
-        """Linear-bin histogram restricted to [lo, hi]. Y is counts per unit size."""
-        x = np.asarray(x)
-        x = x[(x >= lo) & (x <= hi)]
-        if x.size == 0:
-            ax.set_title(f"{title} (no data in window)")
-            return
-        edges = np.linspace(lo, hi, nbins + 1)
-        counts, _ = np.histogram(x, bins=edges)
-        widths = np.diff(edges)
-        centers = 0.5 * (edges[:-1] + edges[1:])
-        density = counts / widths
-
-        ax.bar(centers, density, width=widths, color="#4C78A8", edgecolor="white")
-
-        if ref_slope is not None:
-            # reference power law, anchored to the first bin
-            ref = density[0] * (centers / centers[0]) ** (-ref_slope)
-            ax.plot(centers, ref, "k--", lw=1.2, label=f"slope -{ref_slope:.3f}")
-            ax.legend()
-
-        if logy:
-            ax.set_yscale("log")
-        ax.set_title(f"{title}  [{lo:.3g}, {hi:.3g}], n={x.size}")
-        ax.set_xlabel("size")
-        ax.set_ylabel("counts / bin width")
-
-
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-    lin_hist(axes[0], df["area"], s_min, 10 * s_min, "Area (linear)", ref_slope=tau)
-    lin_hist(axes[1], df["perimeter"], s_min, 10 * s_min, "Perimeter (linear)", ref_slope=2.14)
-    plt.tight_layout()
-    plt.show()
-
-    merged_data.to_csv("real_percolation_data.csv")
