@@ -111,62 +111,47 @@ def BordersCheck(border1, border2):
 
 
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
-def MergeBordersData(chunk_data, merges, seams, grid=None, row_block=1024):
+def MergeBordersData(chunk_data, merges, seams, grid = False):
     """ Merges clusters according to the border relations and adds the seam contacts.
 
         INPUTS:
         -> chunk_data: DataFrame (index = global ID) with columns area and adjacent_pairs
-        -> merges: iterable of groups (output of ConnectedComponents), each a group of related IDs
-        -> seams: N x 3 array with rows (id_a, id_b, n_contacts)
-        -> grid: optional 2D label array, relabeled IN PLACE (for visualization)
+        -> merges: list of tuples (output of ConnectedComponents), each one a group of related IDs
+        -> seams: N x 3 array with rows (id_a, id_b, n_contacts), from all the BordersCheck calls
 
         RETURNS: DataFrame with one row per final cluster: area, adjacent_pairs, perimeter
     """
-    ids  = chunk_data.index.to_numpy()
-    area = chunk_data["area"].to_numpy()
-    adj  = chunk_data["adjacent_pairs"].to_numpy()
 
-    # Lookup table: lut[old_id] = final_id (replaces the Python dict)
-    max_id = int(ids.max()) if len(ids) else 0
+    # Every ID in a group maps to the max ID of the group
+    mapping = {int(x): int(max(g)) for g in merges for x in g}
+
+    def remap(ids):
+        s = pd.Series(ids)
+        return s.map(mapping).fillna(s).astype(np.uint32).to_numpy()
+
+    # Sum area and adjacent pairs of the pieces belonging to the same final cluster
+    final_ids = remap(chunk_data.index.to_numpy())
+    merged = chunk_data[["area", "adjacent_pairs"]].groupby(final_ids).sum()
+    merged.index.name = "ID"
+
+    # Add the contacts across the seams to the final clusters
     if len(seams) > 0:
-        max_id = max(max_id, int(seams[:, :2].max()))
-    lut_dtype = np.uint32 if max_id < 2**32 else np.int64
-    lut = np.arange(max_id + 1, dtype=lut_dtype)
-    for g in merges:
-        g = np.asarray(tuple(g), dtype=np.int64)
-        lut[g] = g.max()
-
-    # Group pieces by final cluster using integer positions
-    uniq, inv = np.unique(lut[ids], return_inverse=True)
-    n_final = len(uniq)
-    area_f = np.bincount(inv, weights=area, minlength=n_final)
-    adj_f  = np.bincount(inv, weights=adj,  minlength=n_final)
-    del inv
-
-    # Seam contacts: add to the final cluster of id_a
-    if len(seams) > 0:
-        s_idx = np.searchsorted(uniq, lut[seams[:, 0]])
-        adj_f += np.bincount(s_idx, weights=seams[:, 2], minlength=n_final)
-
-    area_f = area_f.astype(np.int64)
-    adj_f  = adj_f.astype(np.int64)
+        seam_adj = pd.Series(seams[:, 2]).groupby(remap(seams[:, 0])).sum()
+        merged["adjacent_pairs"] = merged["adjacent_pairs"].add(seam_adj, fill_value=0).astype(np.uint32)
 
 
 
-    # TODO: this may be broken
-    # Relabel the 2D grid in place, block by block (no grid-sized temporaries)
-    if grid is not None:
-        for r in range(0, grid.shape[0], row_block):
-            grid[r:r + row_block] = lut[grid[r:r + row_block]]
+    # For visualization: relabel the original 2D grid
+    if type(grid) != bool:
+        for group in merges:
+            grid[np.isin(grid, group)] = max(group)
 
 
 
-    return pd.DataFrame(
-        {"area": area_f,
-         "adjacent_pairs": adj_f,
-         "perimeter": 4 * area_f - 2 * adj_f},
-        index=pd.Index(uniq.astype(np.int64), name="ID"),
-    )
+    # -- PERIMETER column
+    merged["perimeter"] = 4 * merged["area"] - 2 * merged["adjacent_pairs"]
+
+    return merged
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -236,7 +221,7 @@ if __name__ == "__main__":
     borders_list = list()
     max_ID = 0
 
-    rng = np.random.default_rng(67)
+    rng = np.random.default_rng(42)
 
     for i in range(N):
 
@@ -279,10 +264,12 @@ if __name__ == "__main__":
     merged_data = pd.concat(flat_data, ignore_index=False)
     del flat_data
 
-
+    
     print(matches_list)
+    print(seams)
     plt.imshow(original_data)
     plt.show()
+
 
     print("-"*30, "\n")
     print("DATAFRAME BEFORE")
