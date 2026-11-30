@@ -5,6 +5,8 @@ import pandas as pd
 from collections import defaultdict     # Important for the union find algorithm
 import cc3d                             # Library for 4-neighbour components
 
+import graph_histograms as gh
+
 
 
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -139,14 +141,10 @@ def MergeBordersData(chunk_data, merges, seams, grid = False):
         seam_adj = pd.Series(seams[:, 2]).groupby(remap(seams[:, 0])).sum()
         merged["adjacent_pairs"] = merged["adjacent_pairs"].add(seam_adj, fill_value=0).astype(np.uint32)
 
-
-
     # For visualization: relabel the original 2D grid
     if type(grid) != bool:
         for group in merges:
             grid[np.isin(grid, group)] = max(group)
-
-
 
     # -- PERIMETER column
     merged["perimeter"] = 4 * merged["area"] - 2 * merged["adjacent_pairs"]
@@ -207,49 +205,51 @@ def ChunkAnalysis(chunk, max_ID, save_map = False):
 
 if __name__ == "__main__":
 
-    N = 2
-    chunk_size = 5
+    N = 4
+    chunk_size = 10000
 
-    original_data = np.zeros([N * chunk_size, N * chunk_size])
-
+    # original_data = np.zeros([N * chunk_size, N * chunk_size])
 
     p = 0.592746                                        
-    p = 0.50                                        
-
     
     chunk_data_list = list()
     borders_list = list()
     max_ID = 0
 
     rng = np.random.default_rng(42)
-
+    
+    print("-- CLUSTERING REGION --")
     for i in range(N):
 
         horizontal_borders_list = list()
         horizontal_data_list = list()
 
         for j in range(N):
-            print("cell: ", i, j)
+            print(f"cell {i+1}/{N} {j+1}/{N}")
             data = (rng.random((chunk_size, chunk_size)) < p).astype(np.uint32)
 
-            temp_data, temp_borders, temp_ID = ChunkAnalysis(data, max_ID, True)
+            temp_data, temp_borders, temp_ID = ChunkAnalysis(data, max_ID, False)
             horizontal_data_list.append(temp_data)
             horizontal_borders_list.append(temp_borders)
 
             max_ID = temp_ID
 
-            original_data[i*chunk_size:(i+1)*chunk_size, j*chunk_size:(j+1)*chunk_size] = data
+            # original_data[i*chunk_size:(i+1)*chunk_size, j*chunk_size:(j+1)*chunk_size] = data
         
         borders_list.append(horizontal_borders_list)
         chunk_data_list.append(horizontal_data_list)
    
     matches_list = list()
 
-    
+   
+    print("\n", "-- CREATING BORDERS SEAMS --")
     # Create all the needed borders
     seams = []
     for i in range(N):
         for j in range(N):
+
+            print(f"cell {i+1}/{N} {j+1}/{N}")
+
             # For any strange reason, this was flipped
             seams.append(BordersCheck(borders_list[i][j][2], borders_list[(i + 1) % N][j][0]))
             seams.append(BordersCheck(borders_list[i][j][1], borders_list[i][(j + 1) % N][3]))
@@ -257,36 +257,28 @@ if __name__ == "__main__":
     seams = np.concatenate(seams)
 
     pairs = [tuple(p) for p in np.unique(seams[:, :2], axis=0).tolist()]
+
+    print("\n", "-- CONNECTING COMPONENTS --")
     matches_list = ConnectedComponents(pairs)                            # Merge all the data of all the borders
 
     # Merge the chunks dataframes
     flat_data = [df for row in chunk_data_list for df in row]
     merged_data = pd.concat(flat_data, ignore_index=False)
     del flat_data
-
-    
-    print(matches_list)
-    print(seams)
-    plt.imshow(original_data)
-    plt.show()
-
-
-    print("-"*30, "\n")
-    print("DATAFRAME BEFORE")
-    print(merged_data)
-    print("\n", "-"*30)
-
-    # Change the data according to the borders data
-    print("MERGIN DATA")
-    merged_data = MergeBordersData(merged_data, matches_list, seams, original_data)
-
-    print("-"*30, "\n")
-    print("DATAFRAME AFTER")
-    print(merged_data)
-    print("\n", "-"*30)
-    
-    merged_data = merged_data.drop("adjacent_pairs", axis = 1)
     
 
-    plt.imshow(original_data)
+    print("\n", "-- MERGING DATA --")
+    df = MergeBordersData(merged_data, matches_list, seams, False).drop("adjacent_pairs", axis = 1)
+    del merged_data
+
+    min_x = 500
+    max_x = 5000
+
+    fig, axes = plt.subplots(2, 2, figsize=(12, 4))
+    gh.log_hist(axes[0, 0], df["area"], min_x, max_x, "Area", ref_slope=2.05)
+    gh.log_hist(axes[0, 1], df["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14)
+
+    gh.lin_hist(axes[1, 0], df["area"], min_x, max_x, "Area", ref_slope=2.05)
+    gh.lin_hist(axes[1, 1], df["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14)
+    plt.tight_layout()
     plt.show()
