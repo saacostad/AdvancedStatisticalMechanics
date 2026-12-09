@@ -25,21 +25,25 @@ Important to notice that we have 3 different types of data:
 
 # -- MAIN DATA EXTRACTION SETTINGS
 coordinates = "0N70W"
-read_data_length = 40000
+read_data_length = 3333
 year = 25
 treshold = 70
 
-initial_cell = (0, 0)
-data_export_name = "test.csv"
+initial_cell = (33330, 9999)
+data_export_name = "temporal_results/59percent_data.csv"
 
 # -- SUBDIVISION SETTINGS
-N = 4
+N = 3
 chunk_size = int(read_data_length / N)
 
 # -- HISTOGRAM SETTING
-min_x = 1
-max_x = 100000
-histogram_export_name = "Histogram.svg"
+min_x = 200
+max_x = 7500
+histogram_export_name = "temporal_results/59percent_histogram.png"
+
+
+lin_bins = 100
+log_bins = 40
 
 
 
@@ -66,12 +70,15 @@ print("""
 chunk_data_list = list()
 borders_list = list()
 max_ID = 0
-for i in range(N):
+
+interesting_cells = list()
+
+for j in range(N):
 
     horizontal_borders_list = list()
     horizontal_data_list = list()
 
-    for j in range(N):
+    for i in range(N):
 
         print(f"-- Data analisis for cell {(j * chunk_size, i * chunk_size)} - {(j * chunk_size + chunk_size, i * chunk_size + chunk_size)}")
 
@@ -79,8 +86,12 @@ for i in range(N):
                 dp.CreateChunk(data, (j * chunk_size, i * chunk_size), chunk_size),     # For the real data
                 dp.CreateChunk(mask, (j * chunk_size, i * chunk_size), chunk_size),     # For the mask data
                 max_ID, True)
+        
+        interesting_flag = abs(percentage*100 - 59.26) < 2.0
+        print(f"-- Coverage percentage: {percentage*100:.1f} {" ==> INTERESTING DATA" if interesting_flag else ''}")
+        if interesting_flag: interesting_cells.append((j * chunk_size, i * chunk_size, percentage*100))     # Append this cells if it is interesting
 
-        print(f"Coverage percentage: {percentage}")
+
         horizontal_data_list.append(temp_data)
         horizontal_borders_list.append(temp_borders)
 
@@ -88,9 +99,14 @@ for i in range(N):
 
     borders_list.append(horizontal_borders_list)
     chunk_data_list.append(horizontal_data_list)
-print("""
+print(f"""
 --  Finished single chunk analysis
 """)
+
+print("--      list of interesting cells --")
+for cell in interesting_cells:
+    print(f"({cell[0]}, {cell[1]})  ==>  {cell[2]:.3f}")
+
 
 
 
@@ -106,12 +122,10 @@ if N > 1:
     seams = []
     for i in range(N):
         for j in range(N):
-
-            print(f"    cell {i+1}/{N} {j+1}/{N}")
-
-            # For any strange reason, this was flipped
-            seams.append(dp.BordersCheck(borders_list[i][j][2], borders_list[(i + 1) % N][j][0]))
-            seams.append(dp.BordersCheck(borders_list[i][j][1], borders_list[i][(j + 1) % N][3]))
+            if i + 1 < N:
+                seams.append(dp.BordersCheck(borders_list[i][j][2], borders_list[i + 1][j][0]))
+            if j + 1 < N:
+                seams.append(dp.BordersCheck(borders_list[i][j][1], borders_list[i][j + 1][3]))
     
     seams = np.concatenate(seams)
 
@@ -138,7 +152,6 @@ if N > 1:
     print("===> MERGIN DATA")
     merged_data = dp.MergeBordersData(merged_data, matches_list, seams, False).drop("adjacent_pairs", axis = 1)
     print("\\__ Data merged")
-    print("c...")
 else:
     print("===> Calculating the perimeter")
     # If we don't apply the data merging, then we shall find the perimiter by our own
@@ -149,7 +162,7 @@ else:
 
 print("-"*30, "\n")
 print("===  RESULTING DATAFRAME ===")
-print(merged_data)
+print(merged_data.sort_values("area"))
 print("\n", "-"*30)
 print(f"Saving data to {data_export_name}")
 merged_data.to_csv(data_export_name)
@@ -159,11 +172,11 @@ merged_data.to_csv(data_export_name)
 print("--  Creating histogram --")
 
 fig, axes = plt.subplots(2, 2, figsize=(12, 4))
-gh.log_hist(axes[0, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05)
-gh.log_hist(axes[0, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14)
+gh.log_hist(axes[0, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = log_bins)
+gh.log_hist(axes[0, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = log_bins)
 
-gh.lin_hist(axes[1, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05)
-gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14)
+gh.lin_hist(axes[1, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = lin_bins)
+gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = lin_bins)
 plt.tight_layout()
 
 plt.show()
