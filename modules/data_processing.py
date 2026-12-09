@@ -5,7 +5,11 @@ import pandas as pd
 from collections import defaultdict     # Important for the union find algorithm
 import cc3d                             # Library for 4-neighbour components
 
-import graph_histograms as gh
+
+try: 
+    import graph_histograms as gh
+except: 
+    import modules.graph_histograms as gh
 
 
 
@@ -190,7 +194,12 @@ def ChunkAnalysis(chunk, max_ID, save_map = False):
     if save_map:
         chunk[:, :] = labels
 
-    return chunk_data, borders, max_ID
+
+    # Count percetange of the chunk that's taken by 1s
+    # TODO: add the info about the rivers and stuff that CANNOT be forested
+    ocupation = np.count_nonzero(chunk) / chunk.size
+
+    return chunk_data, borders, max_ID, ocupation
 #_______________________________________________________________________________________________________________________________________________________
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
             
@@ -206,7 +215,7 @@ def ChunkAnalysis(chunk, max_ID, save_map = False):
 if __name__ == "__main__":
 
     N = 4
-    chunk_size = 10000
+    chunk_size = 5000
 
     # original_data = np.zeros([N * chunk_size, N * chunk_size])
 
@@ -228,7 +237,10 @@ if __name__ == "__main__":
             print(f"cell {i+1}/{N} {j+1}/{N}")
             data = (rng.random((chunk_size, chunk_size)) < p).astype(np.uint32)
 
-            temp_data, temp_borders, temp_ID = ChunkAnalysis(data, max_ID, False)
+            temp_data, temp_borders, temp_ID, percentage = ChunkAnalysis(data, max_ID, False)
+
+            print(f"Percentage of cover: {percentage}")
+
             horizontal_data_list.append(temp_data)
             horizontal_borders_list.append(temp_borders)
 
