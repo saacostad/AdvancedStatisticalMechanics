@@ -26,8 +26,8 @@ Important to notice that we have 3 different types of data:
 # -- MAIN DATA EXTRACTION SETTINGS
 coordinates = "0N70W"
 read_data_length = 40000
-year = 18
-treshold = 50
+year = 25
+treshold = 70
 
 initial_cell = (0, 0)
 data_export_name = "test.csv"
@@ -38,7 +38,7 @@ chunk_size = int(read_data_length / N)
 
 # -- HISTOGRAM SETTING
 min_x = 1
-max_x = 1000
+max_x = 100000
 histogram_export_name = "Histogram.svg"
 
 
@@ -55,8 +55,8 @@ Reading data from initial cell {initial_cell}
 \\__ # of mini-chunks: {N}
 \n""")
 
-# -- Read the data
-data = di.read_coordinates(coordinates, year, treshold=treshold, initial_cell = initial_cell, length = read_data_length)
+# -- Read the data: data is the matrix of forestation, mask is the matrix of permanent water boddies
+data, mask = di.read_coordinates(coordinates, year, treshold=treshold, initial_cell = initial_cell, length = read_data_length)
 
 
 # -- Analyse every chunk separately
@@ -75,7 +75,11 @@ for i in range(N):
 
         print(f"-- Data analisis for cell {(j * chunk_size, i * chunk_size)} - {(j * chunk_size + chunk_size, i * chunk_size + chunk_size)}")
 
-        temp_data, temp_borders, temp_ID, percentage = dp.ChunkAnalysis(dp.CreateChunk(data, (j * chunk_size, i * chunk_size), chunk_size), max_ID, True)
+        temp_data, temp_borders, temp_ID, percentage = dp.ChunkAnalysis(
+                dp.CreateChunk(data, (j * chunk_size, i * chunk_size), chunk_size),     # For the real data
+                dp.CreateChunk(mask, (j * chunk_size, i * chunk_size), chunk_size),     # For the mask data
+                max_ID, True)
+
         print(f"Coverage percentage: {percentage}")
         horizontal_data_list.append(temp_data)
         horizontal_borders_list.append(temp_borders)

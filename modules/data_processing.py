@@ -160,7 +160,7 @@ def MergeBordersData(chunk_data, merges, seams, grid = False):
 
 #_______________________________________________________________________________________________________________________________________________________
 #-------------------------------------------------------------------------------------------------------------------------------------------------------
-def ChunkAnalysis(chunk, max_ID, save_map = False):
+def ChunkAnalysis(chunk, mask, max_ID, save_map = False):
     """ This function will take a chunk 2D numpy array, and process it. 
         
         INPUTS:
@@ -197,7 +197,7 @@ def ChunkAnalysis(chunk, max_ID, save_map = False):
 
     # Count percetange of the chunk that's taken by 1s
     # TODO: add the info about the rivers and stuff that CANNOT be forested
-    ocupation = np.count_nonzero(chunk) / chunk.size
+    ocupation = np.count_nonzero(chunk) / (chunk.size - np.count_nonzero(mask)) # do this to consider the permanent water boddies or whatever else
 
     return chunk_data, borders, max_ID, ocupation
 #_______________________________________________________________________________________________________________________________________________________

@@ -42,15 +42,17 @@ def read_coordinates(coordinates, year, initial_cell = (0, 0), length = 0, tresh
     """
     data_2000 = read_2000_data(f"data/{coordinates}/2000.tif", initial_cell, length, treshold) 
     data_loss = tiff_to_numpy(f"data/{coordinates}/loss.tif", initial_cell, length)
-    # data_mask = tiff_to_numpy(f"data/{coordinates}/mask.tif", initial_cell, length)           # ATM, we do not need to know 
-                                                                                                # where a river is or not
+
 
     # Filter the years to get the total forest cover for a given year
     # ----------------------------------------------------------------
 
     year_mask = ((data_loss >= 1) & (data_loss <= year)).astype(np.uint8) == 0
-
     data = data_2000 * year_mask
-    # return data_2000, data_loss, data_mask
-    return data
+    del data_2000, data_loss        # Delete these other data to free memory
+    
+    # Also return the other data about the mask but only the total count of pixels belonging to 0 or 2
+    data_mask = (tiff_to_numpy(f"data/{coordinates}/mask.tif", initial_cell, length) != 1).astype(bool)       
+
+    return data, data_mask
 
