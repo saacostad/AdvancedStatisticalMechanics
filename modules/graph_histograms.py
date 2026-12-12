@@ -1,7 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-def log_hist(ax, x, lo, hi, title, nbins=40, min_count=10, ref_slope=None):
+def log_hist(ax, x, lo, hi, title, nbins=40, min_count=0, ref_slope=None):
     x = np.asarray(x)
     x = x[(x >= lo) & (x <= hi)]
     edges = np.logspace(np.log10(lo), np.log10(hi), nbins + 1)

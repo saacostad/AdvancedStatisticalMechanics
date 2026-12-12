@@ -25,26 +25,25 @@ Important to notice that we have 3 different types of data:
 
 # -- MAIN DATA EXTRACTION SETTINGS
 coordinates = "0N70W"
-read_data_length = 3333
+read_data_length = 40000
 year = 25
 treshold = 70
 
-initial_cell = (33330, 9999)
-data_export_name = "temporal_results/59percent_data.csv"
+initial_cell = (0, 0)
+data_export_name = "temporal_results/trash.csv"
 
 # -- SUBDIVISION SETTINGS
-N = 3
+N = 4
 chunk_size = int(read_data_length / N)
 
 # -- HISTOGRAM SETTING
-min_x = 200
-max_x = 7500
-histogram_export_name = "temporal_results/59percent_histogram.png"
-
+min_x = 100
+max_x = 1000
 
 lin_bins = 100
 log_bins = 40
 
+histogram_export_name = "temporal_results/trash.png"
 
 
 # -- Print info
@@ -53,6 +52,9 @@ USING COORDINATES IN {coordinates}
 \\__ for year 20{year}    
 \\__ treshold = {treshold}%
 \n""")
+
+
+
 print(f"""
 Reading data from initial cell {initial_cell}
 \\__ Chunk size: {chunk_size}
@@ -166,6 +168,8 @@ print(merged_data.sort_values("area"))
 print("\n", "-"*30)
 print(f"Saving data to {data_export_name}")
 merged_data.to_csv(data_export_name)
+
+
 
 
 
