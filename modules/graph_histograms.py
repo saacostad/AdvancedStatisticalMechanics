@@ -3,7 +3,17 @@ import matplotlib.pyplot as plt
 
 def log_hist(ax, x, lo, hi, title, nbins=40, min_count=0, ref_slope=None):
     x = np.asarray(x)
-    x = x[(x >= lo) & (x <= hi)]
+
+    
+    # If hi is set to 0, then simply don't cut the data
+    if hi == 0:
+        x = x[(x >= lo)]
+    else:
+        x = x[(x >= lo) & (x <= hi)]
+    
+
+    # TODO: make a regression on this data to check how it behaves
+
     edges = np.logspace(np.log10(lo), np.log10(hi), nbins + 1)
     counts, _ = np.histogram(x, bins=edges)
     density = counts / np.diff(edges)                # per unit size
@@ -25,7 +35,13 @@ def log_hist(ax, x, lo, hi, title, nbins=40, min_count=0, ref_slope=None):
 def lin_hist(ax, x, lo, hi, title, nbins=50, ref_slope=None, logy=False):
     """Linear-bin histogram restricted to [lo, hi]. Y is counts per unit size."""
     x = np.asarray(x)
-    x = x[(x >= lo) & (x <= hi)]
+
+
+    # If hi is set to 0, then simply don't cut the data
+    if hi == 0:
+        x = x[(x >= lo)]
+    else:
+        x = x[(x >= lo) & (x <= hi)]
 
     edges = np.linspace(lo, hi, nbins + 1)
     counts, _ = np.histogram(x, bins=edges)

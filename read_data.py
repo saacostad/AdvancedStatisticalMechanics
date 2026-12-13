@@ -9,24 +9,30 @@ import pandas as pd
 import modules.graph_histograms as gh       # To make pretty histograms
 
 
+# -- READING SETTINGS
+coordinates = "0N70W"
+year = 25
+treshold = 75
+
+initial_cell = (0, 0)
+data_path = f"temporal_results/{coordinates}/{year}/th{treshold}.csv"
+ 
+
 
 # -- HISTOGRAM SETTING
-min_area = 500
-max_area = 10000 
+min_area = 0
+max_area = 0 
 
-min_perimeter = 100
-max_perimeter = 50000 
+min_perimeter = 0
+max_perimeter = 0 
 
 lin_bins = 100
 log_bins = 40
 
+save_hist = 0
 histogram_export_name = "temporal_results/trash.png"
 
 
-
-# -- READ THE DATA
-# Path to the data
-data_path = "temporal_results/59percent_data.csv"
 
 # Read the data as a pandas dataframe
 merged_data = pd.read_csv(data_path, index_col="ID")
@@ -49,5 +55,7 @@ plt.tight_layout()
 
 plt.show()
 
-print(f"Saving histogram to {histogram_export_name}")
-fig.savefig(histogram_export_name)
+
+if save_hist:
+    print(f"Saving histogram to {histogram_export_name}")
+    fig.savefig(histogram_export_name)
