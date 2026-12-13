@@ -12,7 +12,7 @@ import modules.graph_histograms as gh       # To make pretty histograms
 # -- READING SETTINGS
 coordinates = "0N70W"
 year = 25
-treshold = 75
+treshold = 50
 
 initial_cell = (0, 0)
 data_path = f"temporal_results/{coordinates}/{year}/th{treshold}.csv"
@@ -20,14 +20,17 @@ data_path = f"temporal_results/{coordinates}/{year}/th{treshold}.csv"
 
 
 # -- HISTOGRAM SETTING
-min_area = 0
-max_area = 0 
+min_area = 5e2
+max_area = 1.7e6 
 
-min_perimeter = 0
-max_perimeter = 0 
+min_perimeter = 250
+max_perimeter = 50000 
 
-lin_bins = 100
-log_bins = 40
+lin_bins_area = 200
+log_bins_area = 60
+
+lin_bins_perimeter = 200
+log_bins_perimeter = 100
 
 save_hist = 0
 histogram_export_name = "temporal_results/trash.png"
@@ -46,11 +49,11 @@ print(merged_data.sort_values("perimeter"))
 print("--  Creating histogram --")
 
 fig, axes = plt.subplots(2, 2, figsize=(12, 4))
-gh.log_hist(axes[0, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = log_bins)
-gh.log_hist(axes[0, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = log_bins)
+gh.log_hist(axes[0, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = log_bins_area)
+gh.log_hist(axes[0, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = log_bins_perimeter)
 
-gh.lin_hist(axes[1, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = lin_bins)
-gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = lin_bins)
+gh.lin_hist(axes[1, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = lin_bins_area)
+gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = lin_bins_perimeter)
 plt.tight_layout()
 
 plt.show()
