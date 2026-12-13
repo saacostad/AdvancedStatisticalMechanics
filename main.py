@@ -27,13 +27,18 @@ Important to notice that we have 3 different types of data:
 coordinates = "0N70W"
 read_data_length = 40000
 year = 25
-treshold = 70
+treshold = 75
 
 initial_cell = (0, 0)
-data_export_name = "temporal_results/trash.csv"
+data_export_name = f"temporal_results/{coordinates}/{year}/th{treshold}.csv"
+
+
+# This is to generate random data and check if our things are working alright
+do_random_data = 0
+P_random_data = 0.5926     # Probability of our random data
 
 # -- SUBDIVISION SETTINGS
-N = 4
+N = 8
 chunk_size = int(read_data_length / N)
 
 # -- HISTOGRAM SETTING
@@ -43,8 +48,13 @@ max_x = 1000
 lin_bins = 100
 log_bins = 40
 
-histogram_export_name = "temporal_results/trash.png"
+histogram_export_name =f"temporal_results/{coordinates}/th{treshold}.png" 
 
+
+# If we are using random data, let's just not save anything
+if do_random_data:
+    data_export_name = None
+    histogram_export_name = None
 
 # -- Print info
 print(f"""
@@ -54,15 +64,21 @@ USING COORDINATES IN {coordinates}
 \n""")
 
 
-
 print(f"""
 Reading data from initial cell {initial_cell}
 \\__ Chunk size: {chunk_size}
 \\__ # of mini-chunks: {N}
 \n""")
 
-# -- Read the data: data is the matrix of forestation, mask is the matrix of permanent water boddies
-data, mask = di.read_coordinates(coordinates, year, treshold=treshold, initial_cell = initial_cell, length = read_data_length)
+
+
+if do_random_data:
+    rng = np.random.default_rng()     # Random generator
+    data = (rng.random((read_data_length, read_data_length)) < P_random_data).astype(np.uint32) 
+    mask = np.zeros_like(data)
+else:
+    # -- Read the data: data is the matrix of forestation, mask is the matrix of permanent water boddies
+    data, mask = di.read_coordinates(coordinates, year, treshold=treshold, initial_cell = initial_cell, length = read_data_length)
 
 
 # -- Analyse every chunk separately
@@ -167,7 +183,8 @@ print("===  RESULTING DATAFRAME ===")
 print(merged_data.sort_values("area"))
 print("\n", "-"*30)
 print(f"Saving data to {data_export_name}")
-merged_data.to_csv(data_export_name)
+if not do_random_data:
+    merged_data.to_csv(data_export_name)
 
 
 
@@ -186,5 +203,5 @@ plt.tight_layout()
 plt.show()
 
 print(f"Saving histogram to {histogram_export_name}")
-fig.savefig(histogram_export_name)
-
+if not do_random_data:
+    fig.savefig(histogram_export_name)
