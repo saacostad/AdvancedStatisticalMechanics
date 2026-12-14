@@ -1,5 +1,37 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import powerlaw
+
+
+def powerlaw_ccdf(ax, x, lo, hi, title, discrete=True):
+    """Plots the CCDF to verify the tail and check for exponential cutoffs."""
+    x = np.asarray(x)
+    
+    # Remove giant cluster (same logic as above)
+    sorted_x = np.sort(x)[::-1]
+    if len(sorted_x) > 1 and sorted_x[0] > 10 * sorted_x[1]:
+        x = x[x != sorted_x[0]]
+
+    if hi == 0:
+        x = x[x >= lo]
+    else:
+        x = x[(x >= lo) & (x <= hi)]
+        
+    fit = powerlaw.Fit(x, discrete=discrete, xmin=lo)
+    
+    # Plot empirical CCDF
+    fit.plot_ccdf(ax=ax, color='#4C78A8', marker='o', linestyle='None', 
+                  markersize=4, label='Empirical CCDF')
+
+    # Plot theoretical MLE power law CCDF
+    fit.power_law.plot_ccdf(ax=ax, color='red', linestyle='-', linewidth=2, label=f'MLE fit: t = {fit.power_law.alpha}')
+                            
+    ax.set_xscale('log')
+    ax.set_yscale('log')
+    ax.set_xlabel("Cluster size (pixels)")
+    ax.set_title(f"{title} (CCDF)")
+    ax.legend()
+
 
 def log_hist(ax, x, lo, hi, title, nbins=40, min_count=0, ref_slope=None):
     x = np.asarray(x)
