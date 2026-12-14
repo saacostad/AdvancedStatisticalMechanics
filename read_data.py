@@ -12,28 +12,34 @@ import modules.graph_histograms as gh       # To make pretty histograms
 # -- READING SETTINGS
 coordinates = "0N70W"
 year = 25
-treshold = 50
+treshold = 75
+anotation = "N16"
 
 initial_cell = (0, 0)
-data_path = f"temporal_results/{coordinates}/{year}/th{treshold}.csv"
+data_path = f"temporal_results/{coordinates}/{year}/th{treshold}{anotation}.csv"
  
 
 
 # -- HISTOGRAM SETTING
-min_area = 5e2
-max_area = 1.7e6 
+min_area = 500
+max_area = 0 
 
 min_perimeter = 250
-max_perimeter = 50000 
+max_perimeter = 0 
 
-lin_bins_area = 200
+lin_bins_area = 100
 log_bins_area = 60
 
-lin_bins_perimeter = 200
+lin_bins_perimeter = 100
 log_bins_perimeter = 100
 
-save_hist = 0
-histogram_export_name = "temporal_results/trash.png"
+
+# If we want to make it automatically: chooses the limit at the j-th biggest cluster
+auto_binning = 1
+
+
+save_hist = 1
+histogram_export_name =f"temporal_results/{coordinates}/{year}/th{treshold}{anotation}.png" 
 
 
 
@@ -49,8 +55,13 @@ print(merged_data.sort_values("perimeter"))
 print("--  Creating histogram --")
 
 fig, axes = plt.subplots(2, 2, figsize=(12, 4))
-gh.log_hist(axes[0, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = log_bins_area)
-gh.log_hist(axes[0, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = log_bins_perimeter)
+# gh.log_hist(axes[0, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = log_bins_area)
+# gh.log_hist(axes[0, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = log_bins_perimeter)
+
+
+gh.powerlaw_ccdf(axes[0, 0], merged_data["area"], min_area, max_area, "Area", discrete=True)
+gh.powerlaw_ccdf(axes[0, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", discrete=True)
+
 
 gh.lin_hist(axes[1, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = lin_bins_area)
 gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = lin_bins_perimeter)

@@ -28,9 +28,10 @@ coordinates = "0N70W"
 read_data_length = 40000
 year = 25
 treshold = 75
+anotation = "0"
 
 initial_cell = (0, 0)
-data_export_name = f"temporal_results/{coordinates}/{year}/th{treshold}.csv"
+data_export_name = f"temporal_results/{coordinates}/{year}/th{treshold}{anotation}.csv"
 
 
 # This is to generate random data and check if our things are working alright
@@ -38,7 +39,7 @@ do_random_data = 0
 P_random_data = 0.5926     # Probability of our random data
 
 # -- SUBDIVISION SETTINGS
-N = 8
+N = 16
 chunk_size = int(read_data_length / N)
 
 # -- HISTOGRAM SETTING
@@ -193,8 +194,13 @@ if not do_random_data:
 print("--  Creating histogram --")
 
 fig, axes = plt.subplots(2, 2, figsize=(12, 4))
-gh.log_hist(axes[0, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = log_bins)
-gh.log_hist(axes[0, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = log_bins)
+# gh.log_hist(axes[0, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = log_bins)
+# gh.log_hist(axes[0, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = log_bins)
+
+
+gh.powerlaw_ccdf(axes[0, 0], merged_data["area"], 500, 0, "Area", discrete=True)
+gh.powerlaw_ccdf(axes[0, 1], merged_data["perimeter"], 250, 0, "perimeter", discrete=True)
+
 
 gh.lin_hist(axes[1, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = lin_bins)
 gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = lin_bins)
