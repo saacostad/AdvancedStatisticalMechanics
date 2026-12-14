@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import powerlaw
 
 
-def powerlaw_ccdf(ax, x, lo, hi, title, discrete=True):
+def powerlaw_ccdf(ax, x, percentile, lo, hi, title, discrete=True):
     """Plots the CCDF to verify the tail and check for exponential cutoffs."""
     x = np.asarray(x)
     
@@ -17,20 +17,21 @@ def powerlaw_ccdf(ax, x, lo, hi, title, discrete=True):
     else:
         x = x[(x >= lo) & (x <= hi)]
         
-    fit = powerlaw.Fit(x, discrete=discrete, xmin=lo)
+    fit = powerlaw.Fit(x, discrete=discrete)
     
     # Plot empirical CCDF
-    fit.plot_ccdf(ax=ax, color='#4C78A8', marker='o', linestyle='None', 
-                  markersize=4, label='Empirical CCDF')
+    fit.plot_ccdf(ax=ax, color='black', marker='.', linestyle='None', markersize=4, label='data')
 
     # Plot theoretical MLE power law CCDF
-    fit.power_law.plot_ccdf(ax=ax, color='red', linestyle='-', linewidth=2, label=f'MLE fit: t = {fit.power_law.alpha}')
+    fit.power_law.plot_ccdf(ax=ax, color='red', linestyle='-', linewidth=2, label=f'MLE fit: {fit.power_law.alpha}')
                             
     ax.set_xscale('log')
     ax.set_yscale('log')
-    ax.set_xlabel("Cluster size (pixels)")
-    ax.set_title(f"{title} (CCDF)")
+    ax.set_xlabel("Cluster size")
+    ax.set_title(f"{title},  QF = {fit.D}")
     ax.legend()
+
+    return fit.xmin, np.percentile(x, percentile), fit.power_law.alpha
 
 
 def log_hist(ax, x, lo, hi, title, nbins=40, min_count=0, ref_slope=None):
@@ -75,42 +76,70 @@ def log_hist(ax, x, lo, hi, title, nbins=40, min_count=0, ref_slope=None):
 
 
 
-def lin_hist(ax, x, lo, hi, title, nbins=50, ref_slope=None, logy=False, min_count=0):
-    """Linear-bin histogram restricted to [lo, hi]. Y is counts per unit size."""
+def lin_hist(ax, x, lo, hi, title, nbins=50, ref_slope=None,
+             stimated_slope = None,
+             logy=False, min_count=0):
+
     x = np.asarray(x)
 
-    # If hi is set to 0, then simply don't cut the data
+    # Restrict data
     if hi == 0:
-        x = x[(x >= lo)]
-        hi = x.max()  # needed for the bin edges below
+        x = x[x >= lo]
+        hi = x.max()
     else:
         x = x[(x >= lo) & (x <= hi)]
 
-    edges = np.linspace(lo, hi, nbins + 1)
+   # Freedman-Diaconis binning
+    edges = np.histogram_bin_edges(x, bins="fd")
+
     counts, _ = np.histogram(x, bins=edges)
+
     widths = np.diff(edges)
     centers = 0.5 * (edges[:-1] + edges[1:])
+
+   # Density and normalization
     density = counts / widths
+    hist = density / density.max()
 
-    ax.bar(centers, density, width=widths, color="#4C78A8", edgecolor="white")
+    ax.stairs(hist, edges, fill=True, alpha=0.7, edgecolor="white") 
 
-    # Regression in log-log space: log10(density) = slope * log10(size) + intercept
-    ok = (counts >= min_count) & (density > 0) & (centers > 0)
-    if ok.sum() >= 2:
-        slope, intercept = np.polyfit(np.log10(centers[ok]), np.log10(density[ok]), 1)
-        fit_y = 10 ** (slope * np.log10(centers) + intercept)
-        ax.plot(centers, fit_y, "r-", lw=1.5, label=f"fit slope = {slope:.3f}")
+    if stimated_slope is None:
+        # Regression in log-log space
+        ok = (counts >= min_count) & (density > 0) & (centers > 0)
+        if ok.sum() >= 2:
+            slope, intercept = np.polyfit(
+                np.log10(centers[ok]),
+                np.log10(density[ok]),
+                1
+            )
 
+            fit_y = 10**(slope * np.log10(centers) + intercept)
+            fit_y /= density.max()
+
+            ax.plot(centers, fit_y, "r-",
+                    lw=1.5, label=f"fit slope = {slope:.3f}")
+    else: 
+        stim = hist[0] * (centers / centers[0])**(-stimated_slope)
+        ax.plot(centers, stim, "r-",
+                lw=1.2, label=f"fit slope = -{stimated_slope:.3f}")
+
+
+
+    # Reference power law
     if ref_slope is not None:
-        # reference power law, anchored to the first bin
-        ref = density[0] * (centers / centers[0]) ** (-ref_slope)
-        ax.plot(centers, ref, "k--", lw=1.2, label=f"ref slope = -{ref_slope:.3f}")
+        for i, slope in enumerate(ref_slope):
+            ref = hist[0] * (centers / centers[0])**(-slope)
+            ax.plot(centers, ref, "--",
+                    lw=1.2, label=f"ref slope {i} = -{slope:.3f}")
 
     if ax.get_legend_handles_labels()[0]:
         ax.legend()
 
     if logy:
         ax.set_yscale("log")
-    ax.set_title(f"{title}")
+
+    ax.set_title(title)
     ax.set_xlabel("size")
-    ax.set_ylabel("counts")
+    ax.set_ylabel("Normalized counts")
+
+    return centers, hist, edges
