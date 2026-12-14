@@ -24,11 +24,11 @@ Important to notice that we have 3 different types of data:
 
 
 # -- MAIN DATA EXTRACTION SETTINGS
-coordinates = "0N70W"
+coordinates = "10N70W"
 read_data_length = 40000
 year = 25
-treshold = 75
-anotation = "0"
+treshold = 30
+anotation = ""
 
 initial_cell = (0, 0)
 data_export_name = f"temporal_results/{coordinates}/{year}/th{treshold}{anotation}.csv"
@@ -36,7 +36,7 @@ data_export_name = f"temporal_results/{coordinates}/{year}/th{treshold}{anotatio
 
 # This is to generate random data and check if our things are working alright
 do_random_data = 0
-P_random_data = 0.5926     # Probability of our random data
+P_random_data = 0.4     # Probability of our random data
 
 # -- SUBDIVISION SETTINGS
 N = 16
@@ -92,6 +92,8 @@ max_ID = 0
 
 interesting_cells = list()
 
+window_edge_borders = list()
+
 for j in range(N):
 
     horizontal_borders_list = list()
@@ -115,9 +117,13 @@ for j in range(N):
         horizontal_borders_list.append(temp_borders)
 
         max_ID = temp_ID
+        
 
     borders_list.append(horizontal_borders_list)
     chunk_data_list.append(horizontal_data_list)
+
+
+
 print(f"""
 --  Finished single chunk analysis
 """)
@@ -190,24 +196,26 @@ if not do_random_data:
 
 
 
-
-print("--  Creating histogram --")
-
-fig, axes = plt.subplots(2, 2, figsize=(12, 4))
-# gh.log_hist(axes[0, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = log_bins)
-# gh.log_hist(axes[0, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = log_bins)
-
-
-gh.powerlaw_ccdf(axes[0, 0], merged_data["area"], 500, 0, "Area", discrete=True)
-gh.powerlaw_ccdf(axes[0, 1], merged_data["perimeter"], 250, 0, "perimeter", discrete=True)
-
-
-gh.lin_hist(axes[1, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = lin_bins)
-gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = lin_bins)
-plt.tight_layout()
-
-plt.show()
-
-print(f"Saving histogram to {histogram_export_name}")
-if not do_random_data:
-    fig.savefig(histogram_export_name)
+#
+# print("--  Creating histogram --")
+#
+# fig, axes = plt.subplots(2, 2, figsize=(12, 4))
+# # gh.log_hist(axes[0, 0], merged_data["area"], min_x, max_x, "Area", ref_slope=2.05, nbins = log_bins)
+# # gh.log_hist(axes[0, 1], merged_data["perimeter"], min_x, max_x, "Perimeter", ref_slope=2.14, nbins = log_bins)
+#
+#
+# min_area, max_area = gh.powerlaw_ccdf(axes[0, 0], merged_data["area"], 90, 0, 0, "Area", discrete=True)
+# min_peri, max_peri = gh.powerlaw_ccdf(axes[0, 1], merged_data["perimeter"], 90, 0, 0, "Perimeter", discrete=True)
+#
+# print(min_area, max_area)
+# print(min_peri, max_peri)
+#
+# gh.lin_hist(axes[1, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = lin_bins)
+# gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_peri, max_peri, "Perimeter", ref_slope=2.14, nbins = lin_bins)
+# plt.tight_layout()
+#
+# plt.show()
+#
+# print(f"Saving histogram to {histogram_export_name}")
+# if not do_random_data:
+#     fig.savefig(histogram_export_name)

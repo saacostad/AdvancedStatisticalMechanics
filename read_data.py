@@ -10,10 +10,10 @@ import modules.graph_histograms as gh       # To make pretty histograms
 
 
 # -- READING SETTINGS
-coordinates = "0N70W"
+coordinates = "10N70W"
 year = 25
-treshold = 75
-anotation = "N16"
+treshold = 30
+anotation = ""
 
 initial_cell = (0, 0)
 data_path = f"temporal_results/{coordinates}/{year}/th{treshold}{anotation}.csv"
@@ -21,16 +21,18 @@ data_path = f"temporal_results/{coordinates}/{year}/th{treshold}{anotation}.csv"
 
 
 # -- HISTOGRAM SETTING
-min_area = 500
-max_area = 0 
+min_area = 0
+max_area = 0
 
-min_perimeter = 250
-max_perimeter = 0 
+min_perimeter = 0
+max_perimeter = 0
 
-lin_bins_area = 100
+percentile = 99.99
+
+lin_bins_area = 50
 log_bins_area = 60
 
-lin_bins_perimeter = 100
+lin_bins_perimeter = 50
 log_bins_perimeter = 100
 
 
@@ -59,12 +61,13 @@ fig, axes = plt.subplots(2, 2, figsize=(12, 4))
 # gh.log_hist(axes[0, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = log_bins_perimeter)
 
 
-gh.powerlaw_ccdf(axes[0, 0], merged_data["area"], min_area, max_area, "Area", discrete=True)
-gh.powerlaw_ccdf(axes[0, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", discrete=True)
+min_area, max_area, alpha_area = gh.powerlaw_ccdf(axes[0, 0], merged_data["area"], percentile, min_area, max_area, "Area", discrete=True)
+min_peri, max_peri, alpha_perimeter = gh.powerlaw_ccdf(axes[0, 1], merged_data["perimeter"], percentile, min_perimeter, max_perimeter, "Perimeter", discrete=True)
+print(min_area, max_area)
+print(min_peri, max_peri)
 
-
-gh.lin_hist(axes[1, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=2.05, nbins = lin_bins_area)
-gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_perimeter, max_perimeter, "Perimeter", ref_slope=2.14, nbins = lin_bins_perimeter)
+gh.lin_hist(axes[1, 0], merged_data["area"], min_area, max_area, "Area", ref_slope=[2.05], nbins = lin_bins_area, stimated_slope=alpha_area)
+gh.lin_hist(axes[1, 1], merged_data["perimeter"], min_peri, max_peri, "Perimeter", ref_slope=[2.14, 2.05], nbins = lin_bins_perimeter, stimated_slope=alpha_perimeter)
 plt.tight_layout()
 
 plt.show()
