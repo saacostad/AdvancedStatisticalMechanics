@@ -1,0 +1,4 @@
+# Large result files (> 10 MB), regenerate with python -m miguel.smax_data (see README.md)
+results/smax_data_th*.csv
+
+__pycache__/
