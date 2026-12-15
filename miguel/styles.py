@@ -40,4 +40,5 @@ def paper_style():
         # Saving
         "savefig.dpi": 300,
         "savefig.bbox": "tight",
+        "pdf.fonttype": 42,     # Embed TrueType fonts in the PDF (not Type 3)
     })

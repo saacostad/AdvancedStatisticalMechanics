@@ -12,14 +12,14 @@ from miguel.styles import paper_style
 
 
 # -- SETTINGS
-data_path = "miguel/results/smax_sim.csv"
-export_dir = "miguel/results"
+data_path = "miguel/results/smax_sim.csv"      # Output of smax_sim.py
+export_dir = "miguel/results"                  # Where the .svg are saved
 
-p_c = 0.592746
+p_c = 0.592746      # Site percolation threshold, square lattice
 D = 91 / 48         # Fractal dimension
 inv_nu = 3 / 4      # 1/nu
 
-markers = ["o", "s", "^", "D", "v"]
+markers = ["o", "s", "^", "D", "v"]        # One marker per L
 
 
 paper_style()

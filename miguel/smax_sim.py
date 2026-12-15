@@ -12,13 +12,13 @@ import pandas as pd
 import cc3d
 
 
-# -- SIMULATION SETTINGS
-Ls = [32, 64, 128, 256, 512]
-ps = np.sort(np.append(np.linspace(0.55, 0.64, 19), 0.592746))
+# -- SETTINGS
+Ls = [32, 64, 128, 256, 512]                                       # Lattice sizes
+ps = np.sort(np.append(np.linspace(0.55, 0.64, 19), 0.592746))     # Occupation probabilities, plus p_c
 N = 2000            # Realizations per (L, p)
-seed = 42
+seed = 42           # Seed of the random generator (reproducible results)
 
-export_name = "miguel/results/smax_sim.csv"
+export_name = "miguel/results/smax_sim.csv"                         # Output .csv
 
 
 rng = np.random.default_rng(seed)
