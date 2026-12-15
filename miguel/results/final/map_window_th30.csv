@@ -1,0 +1,2 @@
+tile,row,col,size,lon_min,lon_max,lat_min,lat_max,lost_frac
+10N80W,33250,19250,4000,-75.1875,-74.1875,0.6875,1.6875,0.49136749609950503
