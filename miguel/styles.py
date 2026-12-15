@@ -21,7 +21,8 @@ def paper_style():
 
         # Legend and colors
         "legend.frameon": False,
-        "axes.prop_cycle": plt.cycler(color=["darkred", "darkblue", "black"]),
+        "axes.prop_cycle": plt.cycler(color=["darkred", "darkblue", "black",
+                                             "darkgreen", "darkorange", "darkmagenta"]),
 
         # Grid
         "axes.grid": True,
